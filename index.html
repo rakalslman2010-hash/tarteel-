@@ -96,20 +96,68 @@ const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.wid
 const f=document.createElement('link');f.rel='icon';f.href=ICONURL;document.head.appendChild(f)}catch(e){}})();
 /* === الصق إعدادات Firebase هنا === */
 const FB={apiKey:"AIzaSyDxKFx6oqz2nVPcSS7X6K6VKo9ytHMd3-Q",authDomain:"tarteel-502a6.firebaseapp.com",projectId:"tarteel-502a6",messagingSenderId:"174660719791",appId:"1:174660719791:web:44c8a633fec1049674b05a"};
-const OK=!FB.apiKey.startsWith('PASTE');let DB={gp:'1111',ap:'4455',cx:[]},S={role:null,lr:'g',cid:null,hid:null,vh:null,tab:'ha',rp:null,os:null,eid:null,gen:false},fs,unsub=[];
+const OK=!FB.apiKey.startsWith('PASTE');let DB={gv:null,av:null,cx:[]},S={role:null,lr:'g',cid:null,hid:null,vh:null,tab:'ha',rp:null,os:null,eid:null,gen:false},fs,unsub=[];
 const strip=c=>{const{logs,out,...r}=c;return r};
-const save=()=>{const c=C();if(c)fs.collection('cx').doc(c.id).set(strip(c)).catch(e=>alert('تعذر الحفظ: '+e.message))};
+const CR=(()=>{const te=new TextEncoder(),td=new TextDecoder(),sb=crypto.subtle,ITER=600000;
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const kek=async(pw,salt)=>sb.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:ITER},await sb.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['wrapKey','unwrapKey']);
+const aes=['encrypt','decrypt'];
+return{
+newKey:()=>sb.generateKey({name:'AES-GCM',length:256},true,aes),
+async wrap(dk,pw){const s=rnd(16),iv=rnd(12);return[b64(s),b64(iv),b64(await sb.wrapKey('raw',dk,await kek(pw,s),{name:'AES-GCM',iv}))].join('.')},
+async unwrap(w,pw){try{const[s,iv,c]=w.split('.').map(ub);return await sb.unwrapKey('raw',c,await kek(pw,s),{name:'AES-GCM',iv},{name:'AES-GCM',length:256},true,aes)}catch(e){return null}},
+async seal(dk,o){const iv=rnd(12);return b64(iv)+'.'+b64(await sb.encrypt({name:'AES-GCM',iv},dk,te.encode(JSON.stringify(o))))},
+async open(dk,t){const[iv,c]=t.split('.').map(ub);return JSON.parse(td.decode(await sb.decrypt({name:'AES-GCM',iv},dk,c)))},
+genFK:()=>b64(rnd(32)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),
+importFK:async s=>sb.importKey('raw',ub(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),{name:'AES-GCM'},false,aes),
+async sealD(dk,t){const iv=new Uint8Array(await sb.digest('SHA-256',te.encode(t))).slice(0,12);return b64(iv)+'.'+b64(await sb.encrypt({name:'AES-GCM',iv},dk,te.encode(JSON.stringify(t))))},
+strong:p=>typeof p=='string'&&p.length>=4,
+recovery(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=rnd(20);return[0,1,2,3].map(i=>[...r.slice(i*5,i*5+5)].map(x=>a[x%a.length]).join('')).join('-')}}})();
+async function openLog(d){if(!d.enc)return d;try{const{enc,...r}=d;return{...r,...await CR.open(KEYS[d.cid],enc)}}catch(e){return{...d,locked:1}}}
+async function openOut(d){if(!d.enc)return d;try{const{enc,...r}=d;return{...r,...await CR.open(KEYS[d.cid],enc)}}catch(e){return{...d,to:'🔒',ph:'',text:'',locked:1}}}
+async function addLog(o){const{cid,sid,id,...r}=o;return fs.collection('logs').add({cid,sid,id,enc:await CR.seal(KEYS[cid],r)})}
+async function addOut(c,m){return fs.collection('out').add({cid:c.id,ts:Date.now(),enc:await CR.seal(KEYS[c.id],m)})}
+async function decRoot(k,root){if(!root||!root.k)return root;const o={};for(const[i,v]of Object.entries(root.k))o[i]=typeof v!='string'?v:k?await CR.open(k,v).catch(()=>({n:'🔒'})):{n:'🔒 افتح الرابط الأصلي كاملاً من رسالة واتساب',h:'',p:0,w:''};return{...root,k:o}}
+async function decDay(k,x){return{...x,t:await Promise.all((x.t||[]).map(t=>k?CR.open(k,t).catch(()=>'🔒'):'🔒'))}}
+const KEYS={},RAW={};let GP=null;
+const shellC=(id,d)=>({id,name:d.name,halaqat:(d.halaqat||[]).map(h=>({id:h.id,name:h.name})),emps:(d.emps||[]).map(e=>({id:e.id,name:e.name})),students:[],logs:[],out:[],locked:1});
+async function openC(id,d){const dk=KEYS[id];if(!dk||!d.enc)return shellC(id,d);const{hx,ex,...r}=await CR.open(dk,d.enc),H=hx||{},X=ex||{};return{...r,id,name:d.name,halaqat:(d.halaqat||[]).map(h=>({...(H[h.id]||{}),id:h.id,name:h.name})),emps:(d.emps||[]).map(e=>({...(X[e.id]||{}),id:e.id,name:e.name})),logs:[],out:[]}}
+async function sealC(c){let dk=KEYS[c.id];if(!dk)dk=KEYS[c.id]=await CR.newKey();const o=(RAW[c.id]||{}).keys||{},k={...o,h:{...(o.h||{})},e:{...(o.e||{})}};
+if(c.pass)k.s=await CR.wrap(dk,c.pass);if(c.rc)k.r=await CR.wrap(dk,c.rc);if(GP&&!k.g)k.g=await CR.wrap(dk,GP);
+const hx={},ex={},hs=[],es=[];
+for(const h of c.halaqat){const{id,name,pass,...r}=h;hx[id]=r;hs.push({id,name});if(pass)k.h[id]=await CR.wrap(dk,pass)}
+for(const m of c.emps||[]){const{id,name,pass,...r}=m;ex[id]=r;es.push({id,name});if(pass)k.e[id]=await CR.wrap(dk,pass)}
+for(const i in k.h)if(!hs.some(h=>h.id==i))delete k.h[i];for(const i in k.e)if(!es.some(m=>m.id==i))delete k.e[i];
+const{logs,out,halaqat,emps,id,name,pass,rc,locked,...rest}=c;
+const d={id:c.id,name:c.name,v:2,keys:k,halaqat:hs,emps:es,enc:await CR.seal(dk,{...rest,hx,ex})};
+RAW[c.id]=d;delete c.pass;delete c.rc;c.halaqat.forEach(h=>delete h.pass);(c.emps||[]).forEach(m=>delete m.pass);return d}
+async function refreshAll(){DB.cx=await Promise.all(DB.cx.map(async x=>{const o=await openC(x.id,RAW[x.id]);o.logs=x.logs;o.out=x.out;return o}))}
+async function refreshOne(id){const i=DB.cx.findIndex(x=>x.id==id),p=DB.cx[i],o=await openC(id,RAW[id]);o.logs=p.logs;o.out=p.out;DB.cx[i]=o}
+async function doLogin(){const p=V('pw'),r=S.lr;S.os=null;S.vh=null;S.gen=false;if(!p)return;
+try{if(r=='g'){
+if(!DB.gv){if(!CR.strong(p))return alert('كلمة المرور 4 خانات على الأقل');const a=prompt('أول تشغيل: اكتب رمز الإدارة (4 خانات فأكثر، ويختلف عن كلمة المشرف العام)');if(!a||!CR.strong(a)||a==p)return alert('رمز الإدارة غير صالح');DB.gv=await CR.wrap(await CR.newKey(),p);DB.av=await CR.wrap(await CR.newKey(),a);await fs.doc('meta/main').set({gv:DB.gv,av:DB.av});GP=p;S.role='g';S.cid=null;return R()}
+if(DB.av&&await CR.unwrap(DB.av,p)){S.role='a';S.cid=null;return R()}
+if(!await CR.unwrap(DB.gv,p))return alert('كلمة المرور غير صحيحة');
+GP=p;for(const[id,d]of Object.entries(RAW)){const k=d.keys&&d.keys.g?await CR.unwrap(d.keys.g,p):null;if(k)KEYS[id]=k}await refreshAll();S.role='g';S.cid=null}
+else{const c=DB.cx.find(x=>x.id==V('lc'));if(!c)return alert('اختر المجمع');const k=(RAW[c.id]||{}).keys||{};let dk=null,role='s',eid=null,hid=null;
+if(r=='s'){const m=(c.emps||[]).find(x=>x.id==V('le'));if(m){dk=k.e&&k.e[m.id]?await CR.unwrap(k.e[m.id],p):null;role='e';eid=m.id}else dk=(k.s?await CR.unwrap(k.s,p):null)||(k.r?await CR.unwrap(k.r,p):null)}
+else{const h=c.halaqat.find(x=>x.id==V('lh'));if(!h)return alert('اختر الحلقة');dk=k.h&&k.h[h.id]?await CR.unwrap(k.h[h.id],p):null;role='t';hid=h.id}
+if(!dk)return alert('كلمة المرور غير صحيحة');KEYS[c.id]=dk;await refreshOne(c.id);S.role=role;S.cid=c.id;if(eid)S.eid=eid;if(hid)S.hid=hid;if(r=='s')S.tab='st';listen(c.id)}
+R()}catch(e){alert('تعذر الدخول: '+e.message)}}
+async function chGP(){const n=V('gp');if(!CR.strong(n))return alert('كلمة المرور 4 خانات على الأقل');for(const[id,d]of Object.entries(RAW)){if(KEYS[id]){d.keys=d.keys||{};d.keys.g=await CR.wrap(KEYS[id],n);await fs.collection('cx').doc(id).update({'keys.g':d.keys.g})}}DB.gv=await CR.wrap(await CR.newKey(),n);GP=n;await fs.doc('meta/main').set({gv:DB.gv},{merge:true});alert('تم')}
+async function saveCodes(){const a=V('ap').trim();if(!CR.strong(a))return alert('رمز الإدارة 4 خانات على الأقل');DB.av=await CR.wrap(await CR.newKey(),a);await fs.doc('meta/main').set({av:DB.av},{merge:true});toast('تم الحفظ')}
+async function addCx(){const n=V('n').trim(),p=V('p');if(!n)return;if(!CR.strong(p))return alert('كلمة مرور المشرف 4 خانات على الأقل');const c=newCx(n,'',p),rc=CR.recovery();c.rc=rc;const d=await sealC(c);await fs.collection('cx').doc(c.id).set(d);alert('رمز استرجاع المجمع (احفظه، لا يظهر مرة ثانية):\n'+rc);R()}
+const save=()=>{const c=C();if(c)sealC(c).then(d=>fs.collection('cx').doc(c.id).set(d)).catch(e=>alert('تعذر الحفظ: '+e.message))};
 function soft(){const a=document.activeElement;if((a&&['INPUT','SELECT','TEXTAREA'].includes(a.tagName))||S.role=='t'||document.querySelector('.tc[data-k]'))return;if([...document.querySelectorAll('input:not([type=checkbox]),textarea')].some(x=>x.value!==x.defaultValue))return;R()}
 function listen(id){tgSync();unsub.forEach(f=>f());unsub=[];
-unsub.push(fs.collection('logs').where('cid','==',id).onSnapshot(q=>{const c=DB.cx.find(x=>x.id==id);if(c){c.logs=q.docs.map(d=>d.data());soft()}}));
-unsub.push(fs.collection('out').where('cid','==',id).onSnapshot(q=>{const c=DB.cx.find(x=>x.id==id);if(c){c.out=q.docs.map(d=>({...d.data(),ref:d.id})).sort((a,b)=>b.ts-a.ts);soft()}}))}
-function addOut(c,m){fs.collection('out').add({...m,cid:c.id,ts:Date.now()})}
+unsub.push(fs.collection('logs').where('cid','==',id).onSnapshot(q=>{const c=DB.cx.find(x=>x.id==id);if(c){Promise.all(q.docs.map(d=>openLog(d.data()))).then(a=>{c.logs=a;soft()})}}));
+unsub.push(fs.collection('out').where('cid','==',id).onSnapshot(q=>{const c=DB.cx.find(x=>x.id==id);if(c){Promise.all(q.docs.map(async d=>({...await openOut(d.data()),ref:d.id}))).then(a=>{c.out=a.sort((x,y)=>y.ts-x.ts);soft()})}}))}
 /* PORTAL */
 const TK=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return[...a].map(x=>(x%36).toString(36)).join('')};
-const plink=s=>location.origin+location.pathname+'?p='+s.tk;
+const plink=s=>location.origin+location.pathname+'?p='+s.tk+(s.fk?'#'+s.fk:'');
 
 /* TELEGRAM */
-const TG="PASTE_BOT_TOKEN",TGU="PASTE_BOT_USERNAME",tgOn=()=>!TG.startsWith('PASTE'),wait=ms=>new Promise(z=>setTimeout(z,ms));
+const TG="",TGU="",tgOn=()=>false,wait=ms=>new Promise(z=>setTimeout(z,ms));
 const tgApi=(m,b)=>fetch('https://api.telegram.org/bot'+TG+'/'+m,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json());
 let SY=null,TQ=Promise.resolve();
 function tgSync(){if(!tgOn())return Promise.resolve();if(SY)return SY;
@@ -124,13 +172,13 @@ for(const d of q.docs){let r=await tgApi('sendMessage',{chat_id:+d.id,text});if(
 if(r.error_code==403)d.ref.delete();await wait(60)}}catch(e){}})}
 const PUSH_URL="https://tarteel.rakalslman2010.workers.dev",PUSH_KEY="g7e9d3j28sktk317pz53y7h7";
 function pushSend(tk,text){if(PUSH_URL.startsWith('PASTE'))return;fetch(PUSH_URL,{method:'POST',headers:{'Content-Type':'application/json','x-key':PUSH_KEY},body:JSON.stringify({tk,text})}).catch(()=>{})}
-function pubRoot(c,s){if(!s.tk){const p=ph(s.ph),b=p&&c.students.find(x=>x!==s&&x.tk&&ph(x.ph)==p);s.tk=b?b.tk:TK()}const h=c.halaqat.find(x=>x.id==s.h);fs.collection('pub').doc(s.tk).set({k:{[s.id]:{n:s.name,h:h?h.name:'',p:prog(CK(s)['حفظ']||Object.values(CK(s))[0]),w:Object.keys(CK(s)).map(k=>{const u=CK(s)[k];return k+': '+(fin(u)?'أتمّ':SN[u.s]+' · آية '+u.a)}).join(' — ')}},c:c.name,u:Date.now(),o:location.origin+location.pathname},{merge:true}).catch(()=>{})}
-function pubDay(c,s,d,text){pubRoot(c,s);fs.collection('pub').doc(s.tk).collection('days').doc(d).set({d,t:firebase.firestore.FieldValue.arrayUnion('👤 '+s.name+'\n'+text)},{merge:true}).catch(()=>{});{const m=text.includes(s.name)?text:'👤 '+s.name+'\n'+text;tgSend(s.tk,m);pushSend(s.tk,m)}}
+async function pubRoot(c,s){if(!s.tk){const p=ph(s.ph),b=p&&c.students.find(x=>x!==s&&x.tk&&ph(x.ph)==p);s.tk=b?b.tk:TK();if(b&&b.fk)s.fk=b.fk}if(!s.fk)s.fk=CR.genFK();const h=c.halaqat.find(x=>x.id==s.h),v=await CR.seal(await CR.importFK(s.fk),{n:s.name,h:h?h.name:'',p:prog(CK(s)['حفظ']||Object.values(CK(s))[0]),w:Object.keys(CK(s)).map(k=>{const u=CK(s)[k];return k+': '+(fin(u)?'أتمّ':SN[u.s]+' · آية '+u.a)}).join(' — ')});return fs.collection('pub').doc(s.tk).set({k:{[s.id]:v},c:c.name,u:Date.now(),o:location.origin+location.pathname},{merge:true}).catch(()=>{})}
+async function pubDay(c,s,d,text){pubRoot(c,s);const e=await CR.sealD(await CR.importFK(s.fk),'👤 '+s.name+'\n'+text);fs.collection('pub').doc(s.tk).collection('days').doc(d).set({d,t:firebase.firestore.FieldValue.arrayUnion(e)},{merge:true}).catch(()=>{});{const m=text.includes(s.name)?text:'👤 '+s.name+'\n'+text;tgSend(s.tk,m);pushSend(s.tk,m)}}
 function portalCard(c){return`<div class="card"><h2>بوابة أولياء الأمور</h2><p class="mu">يستلم كل ولي أمر رابطاً خاصاً مرة واحدة، وبعدها تظهر له نتيجة ابنه تلقائياً كل يوم بدون رسائل.</p><button style="width:100%" onclick="sendLinks()">تجهيز رسالة الرابط لكل الطلاب</button><label class="ck"><input type="checkbox" ${c.pm?'checked':''} onchange="C().pm=this.checked;save()">إيقاف الرسائل اليومية والاكتفاء بالبوابة</label></div>`}
 function sendLinks(){const c=C();if(!c.students.length)return alert('لا يوجد طلاب');
 const g={};c.students.forEach(s=>{const k=ph(s.ph)||s.id;(g[k]=g[k]||[]).push(s)});const F=Object.values(g);
 if(!confirm('تجهيز رسالة الرابط لـ '+F.length+' ولي أمر ('+c.students.length+' طالب)؟'))return;
-F.forEach(a=>{const t=(a.find(s=>s.tk)||{}).tk||TK();a.forEach(s=>{s.tk=t;pubRoot(c,s)});const nm=a.map(s=>s.name).join('، ');
+F.forEach(a=>{const t=(a.find(s=>s.tk)||{}).tk||TK(),f=(a.find(s=>s.fk)||{}).fk||CR.genFK();a.forEach(s=>{s.tk=t;s.fk=f;pubRoot(c,s)});const nm=a.map(s=>s.name).join('، ');
 addOut(c,{id:uid(),to:nm,ph:a[0].ph,d:today(),text:'السلام عليكم ولي أمر الطالب '+nm+'\nهذا رابطكم الخاص لمتابعة نتيجة '+(a.length>1?'أبنائكم':'ابنكم')+' يومياً (التسميع والتقييم والحضور) دون الحاجة لأي رسائل:\n'+plink(a[0])+'\nيُنصح بحفظ الرابط وإضافته للشاشة الرئيسية.'+(tgOn()?'\nولاستلام النتيجة تلقائياً بإشعار على جوالك: افتح الرابط واضغط زر تيليجرام.':'')})});save();toast('جُهزت '+F.length+' رسالة في «الصادر»');R()}
 
 const VAPID="BKlnTYdxu87JOSSiTNl3RMEtDxmoErD5ObMIJmyHtaSEE66gG6E7mIYlr3TD2-Ks68oiW9VpeOwK84OpKLBFon4";
@@ -140,17 +188,17 @@ if(await Notification.requestPermission()!='granted')return alert('لم يتم �
 const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
 const t=await firebase.messaging().getToken({vapidKey:VAPID,serviceWorkerRegistration:reg});
 await fs.collection('pub').doc(tk).collection('tokens').doc(t).set({t:Date.now()});toast('تم تفعيل الإشعارات ✓')}catch(e){alert('تعذر التفعيل: '+(e.message||e))}}
-function parent(tk){const a=$('app');a.innerHTML=`<div class="hero">${logo}<h1>ترتيل</h1><p>جارٍ التحميل…</p></div>`;const r=fs.collection('pub').doc(tk);let root=null,days=[];
+function parent(tk){const a=$('app');a.innerHTML=`<div class="hero">${logo}<h1>ترتيل</h1><p>جارٍ التحميل…</p></div>`;const r=fs.collection('pub').doc(tk);let root=null,days=[],KK=null;const gk=async()=>{if(KK)return KK;let f=location.hash.slice(1);try{if(f)localStorage.setItem('fk_'+tk,f);else f=localStorage.getItem('fk_'+tk)||''}catch(e){}if(f)KK=await CR.importFK(f).catch(()=>null);return KK};
 const draw=()=>{if(!root)return;const ks=root.k?Object.values(root.k):[{n:root.n,h:root.h,p:root.p,w:root.w}];
 a.innerHTML=`<div class="hero">${logo}<h1>ترتيل</h1><p>${E(root.c||'جمعية تحفيظ القرآن الكريم')}</p></div>`+ks.map(k=>`<div class="card"><h2>${E(k.n)}</h2><div class="mu">${E(k.h||'')}</div><div class="bar"><i style="width:${+k.p||0}%"></i></div><div class="mu">${+k.p||0}% من المنهج · ${E(k.w||'')}</div></div>`).join('')+(tgOn()?`<div class="card"><a class="w" style="background:#229ed9;display:block;text-align:center;padding:12px" target="_blank" href="https://t.me/${TGU}?start=${tk}">📩 استلام النتيجة تلقائياً على تيليجرام</a><p class="mu">اضغط الزر ثم «Start» في تيليجرام، فتصلك نتيجة أبنائك كل يوم بإشعار على جوالك.</p></div>`:'')+(VAPID.startsWith('PASTE')?'':`<div class="card"><button style="width:100%" onclick="enablePush('${tk}')">🔔 تفعيل الإشعارات</button><p class="mu">في الآيفون: أضف الصفحة إلى «الشاشة الرئيسية» أولاً، ثم افتحها من الأيقونة واضغط الزر.</p></div>`)+(days.map(x=>`<div class="card"><b>${E(x.d)}</b><div style="white-space:pre-wrap">${(x.t||[]).map(t=>E(t)).join('\n──────\n')}</div></div>`).join('')||'<div class="card mu">لا توجد نتائج بعد.</div>')};
-r.onSnapshot(d=>{if(!d.exists){a.innerHTML='<div class="card"><h2>الرابط غير صحيح</h2></div>';return}root=d.data();draw()},()=>{a.innerHTML='<div class="card"><h2>تعذر التحميل، تأكد من الاتصال</h2></div>'});
-r.collection('days').orderBy('d','desc').limit(14).onSnapshot(q=>{days=q.docs.map(d=>d.data());draw()})}
+r.onSnapshot(d=>{if(!d.exists){a.innerHTML='<div class="card"><h2>الرابط غير صحيح</h2></div>';return}root=d.data();gk().then(k=>decRoot(k,root)).then(x=>{root=x;draw()})},()=>{a.innerHTML='<div class="card"><h2>تعذر التحميل، تأكد من الاتصال</h2></div>'});
+r.collection('days').orderBy('d','desc').limit(14).onSnapshot(q=>{gk().then(k=>Promise.all(q.docs.map(d=>decDay(k,d.data())))).then(a=>{days=a;draw()})})}
 
 function enter(id){S.role='s';S.cid=id;S.tab='st';S.gen=true;S.os=null;S.vh=null;listen(id);R()}
 const PQ=(location.search.match(/[?&]p=([a-z0-9]{10,40})/)||[])[1];
 if(OK){firebase.initializeApp(FB);fs=firebase.firestore();fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
-if(!PQ)fs.doc('meta/main').onSnapshot(d=>{if(d.exists){DB.gp=d.data().gp||DB.gp;DB.ap=d.data().ap||'4455'}});
-if(!PQ)fs.collection('cx').onSnapshot(q=>{DB.cx=q.docs.map(d=>{const o=d.data(),p=DB.cx.find(x=>x.id==o.id);o.logs=p?p.logs:[];o.out=p?p.out:[];return o});soft()})}
+if(!PQ)fs.doc('meta/main').onSnapshot(d=>{const x=d.exists?d.data():{};DB.gv=x.gv||null;DB.av=x.av||null});
+if(!PQ)fs.collection('cx').onSnapshot(async q=>{q.docs.forEach(d=>RAW[d.id]=d.data());Object.keys(RAW).forEach(i=>{if(!q.docs.some(d=>d.id==i))delete RAW[i]});DB.cx=await Promise.all(Object.entries(RAW).map(async([id,d])=>{const o=await openC(id,d).catch(()=>shellC(id,d)),p=DB.cx.find(x=>x.id==id);o.logs=p?p.logs:[];o.out=p?p.out:[];return o}));soft()})}
 const uid=()=>Math.random().toString(36).slice(2,9);
 const E=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -169,7 +217,7 @@ function pk(id,b){$(id).value=b.textContent;[...b.parentNode.children].forEach(x
  function stp(id,d,k){const e=$(id),m=+e.min||0,x=+e.max||1e9;e.value=Math.min(x,Math.max(m,(+e.value||0)+d*k))}
 const SO=(s,from=0,to=113)=>SN.map((n,i)=>i>=from&&i<=to?`<option value="${i}"${i==s?' selected':''}>${i+1}. ${n}</option>`:'').join('');
 const logo=`<img class="brand" src="${document.getElementById('sl').src}" alt="شعار الجمعية">`;
-function newCx(n,wa,p){return{id:uid(),name:n,wa,pass:p||'1111',halaqat:[],students:[],emps:[],logs:[],out:[],
+function newCx(n,wa,p){return{id:uid(),name:n,wa,pass:p,halaqat:[],students:[],emps:[],logs:[],out:[],
 scale:"ممتاز:100\nجيد جداً:90\nجيد:80\nمقبول:70\nضعيف:50",methods:["حفظ","مراجعة","تثبيت","المراجعة الكبرى"],
 t1:"السلام عليكم ولي أمر الطالب {الطالب}\nالتسميع اليوم: {السورة} ({الوجوه} وجه) - {النوع}\nالتقييم: {التقييم}",
 t2:"السلام عليكم ولي أمر الطالب {الطالب}\nحضر الطالب اليوم ولم يسمّع.",
@@ -185,12 +233,6 @@ if(r!='g'){f=(cs?`<select id="lc" onchange="R2()">${cs}</select>`:'<p class="mu"
 setTimeout(R2,0);
 return`<div class="hero"><div class="arch">${logo}</div><h1>ترتيل</h1><p>جمعية تحفيظ القرآن الكريم بجلاجل</p></div><div class="seg">${[['g','مشرف عام'],['s','مشرف مجمع'],['t','معلم']].map(([k,n])=>`<button class="${r==k?'on':''}" onclick="S.lr='${k}';R()">${n}</button>`).join('')}</div><div class="card lg">${f}<button style="width:100%;margin-top:8px" onclick="doLogin()">دخول</button></div><div class="foot">الجمعية الخيرية لتحفيظ القرآن الكريم في جلاجل · تأسست عام ١٤٣٤هـ</div>`}
 function R2(){const c=DB.cx.find(x=>x.id==V('lc')),l=$('lh'),e=$('le');if(!c)return;if(l)l.innerHTML=c.halaqat.map(h=>`<option value="${h.id}">${E(h.name)}</option>`).join('');if(e)e.innerHTML='<option value="">مشرف المجمع</option>'+(c.emps||[]).map(x=>`<option value="${x.id}">${E(x.name)}</option>`).join('')}
-function doLogin(){const p=V('pw'),r=S.lr;S.os=null;S.vh=null;S.gen=false;
-if(r=='g'){if(p==(DB.ap||'4455')){S.role='a';S.cid=null;return R()}if(p!=DB.gp)return alert('كلمة المرور غير صحيحة');S.role='g';S.cid=null}
-else{const c=DB.cx.find(x=>x.id==V('lc'));if(!c)return alert('اختر المجمع');
-if(r=='s'){const m=(c.emps||[]).find(x=>x.id==V('le'));if(m){if(p!=m.pass)return alert('كلمة المرور غير صحيحة');S.role='e';S.eid=m.id}else{if(p!=c.pass)return alert('كلمة المرور غير صحيحة');S.role='s'}S.cid=c.id;S.tab='st';listen(c.id)}
-else{const h=c.halaqat.find(x=>x.id==V('lh'));if(!h)return alert('اختر الحلقة');if(p!=h.pass)return alert('كلمة المرور غير صحيحة');S.role='t';S.cid=c.id;S.hid=h.id;listen(c.id)}}
-R()}
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}})();
 function mkZip(files){const en=new TextEncoder(),parts=[],cen=[];let off=0;const d=new Date(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
 files.forEach(f=>{const nm=en.encode(f.n),crc=CRC(f.d),sz=f.d.length,h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46));
@@ -207,15 +249,13 @@ sw="importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compa
 vj=JSON.stringify({cleanUrls:true,headers:[{source:'/firebase-messaging-sw.js',headers:[{key:'Cache-Control',value:'no-cache'}]}]},null,2);
 const z=mkZip([['index.html',src],['firebase-messaging-sw.js',sw],['vercel.json',vj]].map(([n,t])=>({n,d:en.encode(t)}))),a=document.createElement('a');
 a.href=URL.createObjectURL(z);a.download='tarteel-site.zip';document.body.appendChild(a);a.click();a.remove();$('zm').textContent='تم تنزيل tarteel-site.zip ('+Math.round(z.size/1024)+' ك.ب)'}
-function saveCodes(){const a=V('ap').trim(),g=V('gp2').trim();if(!a||!g)return alert('لا يمكن ترك الرمز فارغاً');if(a==g)return alert('يجب أن يختلف رمز الإدارة عن كلمة مرور المشرف العام');DB.ap=a;DB.gp=g;fs.doc('meta/main').set({ap:a,gp:g},{merge:true}).then(()=>toast('تم الحفظ'))}
 function vAdm(){const n=k=>DB.cx.reduce((a,c)=>a+(c[k]||[]).length,0);
 return`<div class="top np"><b>لوحة الإدارة</b><button onclick="S.role='g';R()">المشرف العام</button><button onclick="S.role=null;R()">خروج</button></div>
 <div class="card"><h2>نسخة الموقع الكاملة</h2><p class="mu">ملف ZIP يحوي الموقع بإعداداته الحالية.</p><button style="width:100%" onclick="mkSite()">تنزيل ملف ZIP</button><p class="mu" id="zm"></p><div id="zf" hidden><p class="mu">تعذّرت قراءة الموقع من هذا العنوان. اختر ملف index.html الحالي من جهازك:</p><input type="file" accept=".html" onchange="siteFrom(this.files[0])"></div></div>
 <div class="card"><h2>نظرة عامة</h2><div class="row"><span class="pill">${DB.cx.length} مجمع</span><span class="pill">${n('halaqat')} حلقة</span><span class="pill">${n('students')} طالب</span><span class="pill">${n('emps')} موظف</span></div></div>
-<div class="card"><h2>رموز الدخول</h2><span class="mu">رمز لوحة الإدارة (يُكتب في خانة المشرف العام)</span><input id="ap" value="${E(DB.ap||'4455')}" inputmode="numeric"><span class="mu">كلمة مرور المشرف العام</span><input id="gp2" value="${E(DB.gp)}"><button style="width:100%;margin-top:6px" onclick="saveCodes()">حفظ</button></div>`}
+<div class="card"><h2>رموز الدخول</h2><span class="mu">رمز لوحة الإدارة (يُكتب في خانة المشرف العام)</span><input id="ap" value="" placeholder="رمز إدارة جديد" inputmode="numeric"><button style="width:100%;margin-top:6px" onclick="saveCodes()">حفظ</button></div>`}
 /* GENERAL */
-function vGen(){return tp('المشرف العام')+`<div class="card"><h2>إنشاء مجمع</h2><input id="n" placeholder="اسم المجمع"><input id="p" placeholder="كلمة مرور مشرف المجمع"><button onclick="addCx()">إضافة</button></div>`+DB.cx.map(c=>`<div class="card"><h3>${E(c.name)}</h3><span class="pill">${c.halaqat.length} حلقة</span> <span class="pill">${c.students.length} طالب</span> <span class="pill">${(c.emps||[]).length} موظف</span><div class="row" style="margin-top:8px"><button class="s" onclick="enter('${c.id}')">إدارة المجمع والموظفين</button><button class="s d" onclick="delCx('${c.id}')">حذف</button></div></div>`).join('')+`<div class="card"><h2>كلمة مرور المشرف العام</h2><input id="gp" placeholder="كلمة جديدة"><button onclick="if(V('gp')){DB.gp=V('gp');fs.doc('meta/main').set({gp:DB.gp},{merge:true});alert('تم')}">تغيير</button></div>`}
-function addCx(){if(!V('n').trim())return;const c=newCx(V('n').trim(),'',V('p'));fs.collection('cx').doc(c.id).set(strip(c)).then(R)}
+function vGen(){return tp('المشرف العام')+`<div class="card"><h2>إنشاء مجمع</h2><input id="n" placeholder="اسم المجمع"><input id="p" placeholder="كلمة مرور مشرف المجمع"><button onclick="addCx()">إضافة</button></div>`+DB.cx.map(c=>`<div class="card"><h3>${E(c.name)}</h3><span class="pill">${c.halaqat.length} حلقة</span> <span class="pill">${c.students.length} طالب</span> <span class="pill">${(c.emps||[]).length} موظف</span><div class="row" style="margin-top:8px"><button class="s" onclick="enter('${c.id}')">إدارة المجمع والموظفين</button><button class="s d" onclick="delCx('${c.id}')">حذف</button></div></div>`).join('')+`<div class="card"><h2>كلمة مرور المشرف العام</h2><input id="gp" placeholder="كلمة جديدة"><button onclick="chGP()">تغيير</button></div>`}
 function delCx(i){if(confirm('حذف المجمع وكل بياناته؟')){fs.collection('cx').doc(i).delete().then(()=>{DB.cx=DB.cx.filter(c=>c.id!=i);R()})}}
 /* SUPERVISOR */
 const emp=()=>(C().emps||[]).find(x=>x.id==S.eid)||{name:'',pm:{}},can=k=>S.role=='s'||S.role=='e';
@@ -290,19 +330,19 @@ if(!hs.length)return alert('لا توجد حلقات');
 const bd=hs.map((h,k)=>{const S2=c.students.filter(s=>s.h==h.id);return`<section style="${pg&&k?'break-before:page;page-break-before:always;':''}"><h2>${E(h.name)}</h2><p class="mu">${E(c.name)}${h.teacher?' · المعلم: '+E(h.teacher):''} · عدد الطلاب: ${S2.length}</p><table><tr><th style="width:36px">م</th><th>اسم الطالب</th>${p1?'<th>جوال ولي الأمر</th>':''}${bl?'<th style="width:48px"></th>'.repeat(5):''}</tr>${S2.map((s,j)=>`<tr><td>${j+1}</td><td style="text-align:start">${E(s.name)}</td>${p1?`<td>${E(s.ph||'')}</td>`:''}${bl?'<td></td>'.repeat(5):''}</tr>`).join('')||'<tr><td colspan="9">لا طلاب</td></tr>'}</table></section>`}).join('');
 printDoc('كشف أسماء الطلاب','<h2>'+E(c.name)+'</h2>'+bd)}
 /* SETTINGS */
-function tSet(c){return`<div class="card"><h2>الحلقات</h2>${c.halaqat.map(h=>`<div class="st"><div class="th"><b>${E(h.name)}</b><span class="mu">${E(h.teacher||'')}</span></div><details><summary>تعديل الحلقة وكلمة مرورها</summary><span class="mu">اسم الحلقة</span><input id="hen_${h.id}" value="${E(h.name)}"><span class="mu">اسم المعلم</span><input id="het_${h.id}" value="${E(h.teacher||'')}"><span class="mu">كلمة مرور المعلم</span><input id="hep_${h.id}" value="${E(h.pass)}"><button type="button" style="width:100%;margin-top:6px" onclick="saveH('${h.id}')">حفظ التعديلات</button></details><button type="button" class="s d" onclick="delH('${h.id}')">حذف الحلقة</button></div>`).join('')}<input id="hn" placeholder="اسم الحلقة"><input id="ht" placeholder="اسم المعلم"><input id="hp" placeholder="كلمة مرور المعلم"><button onclick="addH()">إضافة حلقة</button></div>
+function tSet(c){return`<div class="card"><h2>الحلقات</h2>${c.halaqat.map(h=>`<div class="st"><div class="th"><b>${E(h.name)}</b><span class="mu">${E(h.teacher||'')}</span></div><details><summary>تعديل الحلقة وكلمة مرورها</summary><span class="mu">اسم الحلقة</span><input id="hen_${h.id}" value="${E(h.name)}"><span class="mu">اسم المعلم</span><input id="het_${h.id}" value="${E(h.teacher||'')}"><span class="mu">كلمة مرور المعلم</span><input id="hep_${h.id}" value="" placeholder="اتركها فارغة للإبقاء على الحالية"><button type="button" style="width:100%;margin-top:6px" onclick="saveH('${h.id}')">حفظ التعديلات</button></details><button type="button" class="s d" onclick="delH('${h.id}')">حذف الحلقة</button></div>`).join('')}<input id="hn" placeholder="اسم الحلقة"><input id="ht" placeholder="اسم المعلم"><input id="hp" placeholder="كلمة مرور المعلم"><button onclick="addH()">إضافة حلقة</button></div>
 <div class="card"><h2>طريقة التقييم</h2><p class="mu">سطر لكل تقدير بصيغة «الاسم:الدرجة». مثال: ممتاز:100 أو 10:10 أو 9:9</p><label class="ck"><input id="uni" type="checkbox" ${c.uni?'checked':''}><span><b>توحيد التقييم</b><br><span class="mu">عند التفعيل: يُسجَّل تقييم واحد لكل تسميع الطالب. وعند الإيقاف (الافتراضي): لكل منهج (حفظ / مراجعة…) تقييمه المستقل.</span></span></label><textarea id="sc">${E(c.scale)}</textarea></div>
 <div class="card"><h2>نصوص الرسائل</h2><p class="mu">المتغيرات: {الطالب} {التقييم} {السورة} {الوجوه} {النوع} {الحلقة}</p><span class="mu">عند التسميع</span><textarea id="t1">${E(c.t1)}</textarea><span class="mu">حاضر ولم يسمّع</span><textarea id="t2">${E(c.t2)}</textarea><span class="mu">غائب</span><textarea id="t3">${E(c.t3)}</textarea><span class="mu">لم يسمّع منهجاً (المتغير {المناهج})</span><textarea id="t4">${E(c.t4||DT4)}</textarea></div>
-${empCard(c)}<div class="card"><h2>كلمة مرور المشرف</h2><input id="cp" value="${E(c.pass)}" placeholder="كلمة مرور المشرف"><button onclick="saveSet()">حفظ الإعدادات</button></div>`}
+${empCard(c)}<div class="card"><h2>كلمة مرور المشرف</h2><input id="cp" value="" placeholder="اتركها فارغة للإبقاء على الحالية"><button onclick="saveSet()">حفظ الإعدادات</button></div>`}
 const DT4='لم يسمّع الطالب اليوم: {المناهج}';
-function empCard(c){return`<div class="card"><h2>الموظفون</h2><p class="mu">لكل موظف حساب مستقل بصلاحيات مشرف المجمع كاملة: يختار المجمع ثم اسمه ويدخل بكلمة مروره.</p>${(c.emps||[]).map(m=>`<div class="st"><div class="th"><b>${E(m.name)}</b></div><details><summary>تعديل الحساب</summary><span class="mu">اسم الموظف</span><input id="emn_${m.id}" value="${E(m.name)}"><span class="mu">كلمة المرور</span><input id="emp_${m.id}" value="${E(m.pass)}"><button type="button" style="width:100%;margin-top:6px" onclick="saveEmp('${m.id}')">حفظ</button><button type="button" class="d" style="width:100%;margin-top:8px" onclick="delEmp('${m.id}')">حذف الموظف</button></details></div>`).join('')||'<p class="mu">لم يُضف موظفون بعد.</p>'}<h3 style="margin-top:12px">موظف جديد</h3><input id="en0" placeholder="اسم الموظف"><input id="ep0" placeholder="كلمة المرور"><button style="width:100%;margin-top:6px" onclick="addEmp()">إضافة موظف</button></div>`}
-function addEmp(){const c=C(),n=V('en0').trim(),p=V('ep0').trim();if(!n||!p)return alert('اكتب اسم الموظف وكلمة المرور');if((c.emps||[]).some(x=>x.name==n))return alert('الاسم مستخدم');(c.emps=c.emps||[]).push({id:uid(),name:n,pass:p});save();toast('أُضيف الموظف');R()}
-function saveEmp(i){const m=C().emps.find(x=>x.id==i),n=V('emn_'+i).trim(),p=V('emp_'+i).trim();if(!n||!p)return alert('الاسم وكلمة المرور مطلوبان');m.name=n;m.pass=p;save();toast('تم الحفظ');R()}
+function empCard(c){return`<div class="card"><h2>الموظفون</h2><p class="mu">لكل موظف حساب مستقل بصلاحيات مشرف المجمع كاملة: يختار المجمع ثم اسمه ويدخل بكلمة مروره.</p>${(c.emps||[]).map(m=>`<div class="st"><div class="th"><b>${E(m.name)}</b></div><details><summary>تعديل الحساب</summary><span class="mu">اسم الموظف</span><input id="emn_${m.id}" value="${E(m.name)}"><span class="mu">كلمة المرور</span><input id="emp_${m.id}" value="" placeholder="اتركها فارغة للإبقاء على الحالية"><button type="button" style="width:100%;margin-top:6px" onclick="saveEmp('${m.id}')">حفظ</button><button type="button" class="d" style="width:100%;margin-top:8px" onclick="delEmp('${m.id}')">حذف الموظف</button></details></div>`).join('')||'<p class="mu">لم يُضف موظفون بعد.</p>'}<h3 style="margin-top:12px">موظف جديد</h3><input id="en0" placeholder="اسم الموظف"><input id="ep0" placeholder="كلمة المرور"><button style="width:100%;margin-top:6px" onclick="addEmp()">إضافة موظف</button></div>`}
+function addEmp(){const c=C(),n=V('en0').trim(),p=V('ep0').trim();if(!n||!CR.strong(p))return alert('اكتب اسم الموظف وكلمة مرور (4 خانات فأكثر)');if((c.emps||[]).some(x=>x.name==n))return alert('الاسم مستخدم');(c.emps=c.emps||[]).push({id:uid(),name:n,pass:p});save();toast('أُضيف الموظف');R()}
+function saveEmp(i){const m=C().emps.find(x=>x.id==i),n=V('emn_'+i).trim(),p=V('emp_'+i).trim();if(!n)return alert('اكتب الاسم');if(p&&!CR.strong(p))return alert('كلمة المرور 4 خانات على الأقل');m.name=n;if(p)m.pass=p;save();toast('تم الحفظ');R()}
 function delEmp(i){if(confirm('حذف حساب الموظف؟')){const c=C();c.emps=c.emps.filter(x=>x.id!=i);save();R()}}
 function delH(i){const c=C(),n=c.students.filter(s=>s.h==i).length;if(n)return alert('في الحلقة '+n+' طالب. انقلهم إلى حلقة أخرى أولاً من تبويب الطلاب.');if(confirm('حذف الحلقة؟')){c.halaqat=c.halaqat.filter(h=>h.id!=i);save();R()}}
-function saveH(i){const c=C(),h=c.halaqat.find(x=>x.id==i),n=V('hen_'+i).trim(),p=V('hep_'+i).trim();if(!n)return alert('اكتب اسم الحلقة');if(!p)return alert('اكتب كلمة المرور');h.name=n;h.teacher=V('het_'+i).trim();h.pass=p;save();toast('تم حفظ تعديلات الحلقة');R()}
-function addH(){const c=C();if(!V('hn').trim())return;c.halaqat.push({id:uid(),name:V('hn').trim(),teacher:V('ht'),pass:V('hp')||'1111'});save();R()}
-function saveSet(){const c=C();c.scale=V('sc');c.uni=$('uni').checked;c.t1=V('t1');c.t2=V('t2');c.t3=V('t3');c.t4=V('t4');c.pass=V('cp')||'1111';save();alert('تم الحفظ')}
+function saveH(i){const c=C(),h=c.halaqat.find(x=>x.id==i),n=V('hen_'+i).trim(),p=V('hep_'+i).trim();if(!n)return alert('اكتب اسم الحلقة');if(p&&!CR.strong(p))return alert('كلمة المرور 4 خانات على الأقل');h.name=n;h.teacher=V('het_'+i).trim();if(p)h.pass=p;save();toast('تم حفظ تعديلات الحلقة');R()}
+function addH(){const c=C();if(!V('hn').trim())return;if(!CR.strong(V('hp')))return alert('كلمة مرور المعلم 4 خانات على الأقل');c.halaqat.push({id:uid(),name:V('hn').trim(),teacher:V('ht'),pass:V('hp')});save();R()}
+function saveSet(){const c=C();c.scale=V('sc');c.uni=$('uni').checked;c.t1=V('t1');c.t2=V('t2');c.t3=V('t3');c.t4=V('t4');if(V('cp')){if(!CR.strong(V('cp')))return alert('كلمة المرور 4 خانات على الأقل');c.pass=V('cp')}save();alert('تم الحفظ')}
 /* TEACHER */
 function vTea(){const c=C(),h=c.halaqat.find(x=>x.id==S.hid),sc=scale(c),L=c.students.filter(s=>s.h==h.id);
 return tp('حلقة '+h.name)+`<p class="mu">${today()} — اختر حالة كل طالب ثم سجّل تسميعه. البداية تلقائية من آخر موضع وصل إليه.</p>`+(L.map(s=>tcard(c,s,sc)).join('')||'<div class="card">لا طلاب في هذه الحلقة.</div>')+`<button id="sv" class="sv np" onclick="saveEv()" disabled>حفظ وإرسال (0)</button>`}
@@ -372,9 +412,9 @@ if(!(parseFloat(V('fc_'+q))>=0)){alert(w+'اكتب عدد الوجوه');return 
 o.items.push({k,s2:+V('s_'+q),a2:+V('a2_'+q),f:parseFloat(V('fc_'+q))||0,ev})}}
 return o}
 function logEv(c,h,o,d){const{s,st,items}=o,i=s.id,sc=scale(c);let text;
-if(st=='r'){const tx=[];items.forEach((it,n)=>{const u=CK(s)[it.k],l={id:uid(),d,sid:i,h:h.id,st,m:it.k,s:u.s,a1:u.a,s2:it.s2,a2:it.a2,f:it.f,ev:it.ev},x=sc.find(y=>y.l==it.ev);l.g=x?x.v:null;adv(u,it.s2,it.a2);fs.collection('logs').add({...l,cid:c.id});
-let t=msgFill(c.t1,{'الطالب':s.name,'التقييم':l.ev,'السورة':rng(l),'الوجوه':l.f,'النوع':l.m,'الحلقة':h.name});if(n&&/^السلام عليكم/.test(t))t=t.split('\n').slice(1).join('\n');tx.push(t)});if((o.miss||[]).length){o.miss.forEach(k=>fs.collection('logs').add({id:uid(),d,sid:i,h:h.id,st:'x',m:k,cid:c.id}));tx.push(msgFill(c.t4||DT4,{'الطالب':s.name,'المناهج':o.miss.join('، '),'الحلقة':h.name}))}text=tx.join('\n──────\n')}
-else{fs.collection('logs').add({id:uid(),d,sid:i,h:h.id,st,cid:c.id});text=msgFill(st=='n'?c.t2:c.t3,{'الطالب':s.name,'التقييم':'','السورة':'','الوجوه':0,'النوع':'','الحلقة':h.name})}
+if(st=='r'){const tx=[];items.forEach((it,n)=>{const u=CK(s)[it.k],l={id:uid(),d,sid:i,h:h.id,st,m:it.k,s:u.s,a1:u.a,s2:it.s2,a2:it.a2,f:it.f,ev:it.ev},x=sc.find(y=>y.l==it.ev);l.g=x?x.v:null;adv(u,it.s2,it.a2);addLog({...l,cid:c.id});
+let t=msgFill(c.t1,{'الطالب':s.name,'التقييم':l.ev,'السورة':rng(l),'الوجوه':l.f,'النوع':l.m,'الحلقة':h.name});if(n&&/^السلام عليكم/.test(t))t=t.split('\n').slice(1).join('\n');tx.push(t)});if((o.miss||[]).length){o.miss.forEach(k=>addLog({id:uid(),d,sid:i,h:h.id,st:'x',m:k,cid:c.id}));tx.push(msgFill(c.t4||DT4,{'الطالب':s.name,'المناهج':o.miss.join('، '),'الحلقة':h.name}))}text=tx.join('\n──────\n')}
+else{addLog({id:uid(),d,sid:i,h:h.id,st,cid:c.id});text=msgFill(st=='n'?c.t2:c.t3,{'الطالب':s.name,'التقييم':'','السورة':'','الوجوه':0,'النوع':'','الحلقة':h.name})}
 pubDay(c,s,d,text);if(!c.pm)addOut(c,{id:uid(),to:s.name,ph:s.ph,text,d})}
 function saveEv(){const c=C(),h=c.halaqat.find(x=>x.id==S.hid),Q=[];
 for(const s of c.students.filter(x=>x.h==h.id&&!allFin(x))){const o=readEv(s);if(o===false)return;if(o)Q.push(o)}

@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // مستند المجمع: يُرفض أي كتابة غير مشفّرة (أي حقل جديد خارج هذه القائمة يُرفض)
+    match /cx/{id} {
+      allow get, list: if true;   // الشاشة قبل الدخول تحتاج أسماء المجمعات والحلقات فقط
+      allow create, update: if request.resource.data.v == 2
+        && request.resource.data.id == id
+        && request.resource.data.enc is string
+        && request.resource.data.enc.size() < 900000
+        && request.resource.data.keys().hasOnly(['id','name','v','keys','halaqat','emps','enc']);
+      allow delete: if true;      // يُقيَّد في المرحلة 2 (يحتاج دخولاً حقيقياً)
+    }
+
+    // محقّقات كلمات المشرف العام والإدارة (مشفّرة، لا كلمات سر نصية)
+    match /meta/main {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['gv','av'])
+        && (!('gv' in request.resource.data) || request.resource.data.gv is string)
+        && (!('av' in request.resource.data) || request.resource.data.av is string);
+      allow delete: if false;
+    }
+
+    // سجل التسميع: التفاصيل مشفّرة، والحقول الظاهرة للبحث فقط
+    match /logs/{l} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['cid','sid','id','enc'])
+        && request.resource.data.enc is string;
+      allow update: if false;
+      allow delete: if true;
+    }
+
+    // طابور الواتساب: الاسم والجوال والنص مشفّرة، وفقط sent/err تتغيّر لاحقاً
+    match /out/{o} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['cid','ts','enc'])
+        && request.resource.data.enc is string;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sent','err']);
+      allow delete: if true;
+    }
+
+    // صفحة ولي الأمر: يُسمح بفتح صفحة برمزها فقط، ويُمنع سرد كل الصفحات
+    match /pub/{tk} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if request.resource.data.keys().hasOnly(['k','c','u','o']);
+      allow delete: if true;
+
+      match /days/{d} {
+        allow read: if true;
+        allow write: if request.resource.data.keys().hasOnly(['d','t']);
+      }
+      match /tokens/{t} {         // رموز الإشعارات: قيّدها بعد مراجعة كود الـ Worker
+        allow read, write: if true;
+      }
+      match /tg/{c} { allow read, write: if false; }   // تيليجرام محذوف
+    }
+  }
+}
