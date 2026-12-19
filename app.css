@@ -1,0 +1,96 @@
+/* ترتيل — طبقة التحسين: responsive + PWA + مصحف المدينة + تصميم */
+/* منع أي اهتزاز/تمرير أفقي */
+html,body{overflow-x:hidden;max-width:100%}
+body{position:relative;overscroll-behavior-y:none}
+img,svg,video,canvas,iframe{max-width:100%;height:auto}
+*{min-width:0}
+#app{width:100%;max-width:760px;padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+table{max-width:100%}
+.row>*{min-width:min(120px,100%)}
+button,input,select,textarea{max-width:100%}
+.top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card{overflow-wrap:anywhere;box-shadow:0 1px 3px rgba(18,60,45,.07),0 6px 18px -12px rgba(18,60,45,.25)}
+button{transition:filter .15s,transform .05s}
+button:hover{filter:brightness(1.07)}
+.tabs{width:min(100%,760px);box-shadow:0 -4px 18px -10px rgba(18,60,45,.35)}
+.tabs button{white-space:normal;line-height:1.25}
+
+/* لابتوب/شاشات واسعة: محتوى أوسع، بطاقات في عمودين حيث يناسب، تنقّل علوي */
+@media(min-width:900px){
+  #app{max-width:1080px;padding:20px 28px 60px}
+  .hero h1{font-size:46px}
+  .tabs{top:0;bottom:auto;border-top:0;border-bottom:2px solid var(--pr);width:min(100%,1080px);border-radius:0 0 14px 14px}
+  .tabs button{flex-direction:row;justify-content:center;min-height:52px;font-size:15px;gap:8px}
+  .top{top:64px}
+  body{padding-top:56px}
+  .card{padding:20px 22px}
+}
+@media(min-width:1280px){#app{max-width:1180px}.tabs{width:min(100%,1180px)}}
+/* جوال صغير */
+@media(max-width:380px){
+  #app{padding-inline:10px}
+  .hero h1{font-size:34px}
+  .tabs button{font-size:11px;padding-inline:0}
+  button{padding-inline:10px}
+}
+
+/* زر المصحف العائم + زر التثبيت */
+#fabQ{position:fixed;inset-inline-start:14px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:40;
+  width:56px;height:56px;border-radius:50%;border:2px solid var(--go);background:var(--hd);color:#f3e5bb;
+  font-size:25px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px -6px rgba(0,0,0,.45);cursor:pointer;padding:0}
+#fabQ:active{transform:scale(.94)}
+@media(min-width:900px){#fabQ{bottom:26px}}
+#installBar{position:fixed;inset-inline:12px;bottom:calc(142px + env(safe-area-inset-bottom,0px));z-index:41;max-width:520px;margin:auto;
+  background:var(--card);border:1.5px solid var(--go);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;
+  box-shadow:0 14px 34px -12px rgba(0,0,0,.4);font-size:14.5px}
+#installBar[hidden]{display:none!important}
+#installBar .grow{flex:1}
+#installBar button{min-height:42px}
+
+/* ===== صفحة مصحف المدينة ===== */
+.mpage{--paper:#fdf8ea;--ink:#1c1a14;--frame:#0f5a46;--gold:#b8962e;
+  background:var(--paper);color:var(--ink);border-radius:6px;margin:10px auto;width:100%;max-width:640px;
+  padding:14px clamp(8px,3.5%,26px) 10px;box-shadow:0 10px 30px -14px rgba(60,45,10,.45),inset 0 0 60px rgba(184,150,46,.10);
+  font-family:"Amiri Quran",serif}
+.mpage.night{--paper:#141a17;--ink:#e9e2cb;--frame:#2a7d61;--gold:#c9a94e;box-shadow:0 10px 30px -14px rgba(0,0,0,.7)}
+.mframe{border:2.5px solid var(--frame);outline:1px solid var(--gold);outline-offset:4px;border-radius:3px;padding:10px clamp(6px,3%,20px) 6px;position:relative}
+.mframe:before,.mframe:after{content:"۞";position:absolute;color:var(--gold);font-size:15px;line-height:1}
+.mframe:before{top:-9px;inset-inline-start:-7px}.mframe:after{bottom:-9px;inset-inline-end:-7px}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--frame);
+  font-family:Tajawal,sans-serif;font-weight:700;font-size:clamp(12px,3.4vw,15px);border-bottom:1px solid color-mix(in srgb,var(--gold) 55%,transparent);padding-bottom:5px;margin-bottom:4px}
+.mpage.night .mhead{color:var(--gold)}
+.mhead .juz{font-weight:500}
+.mlines{display:flex;flex-direction:column}
+.mline{display:flex;align-items:center;justify-content:space-between;direction:rtl;text-align:justify;
+  line-height:1.72;min-height:1.72em;white-space:nowrap}
+.mline.center{justify-content:center;gap:.35em}
+.mline .w{cursor:default;border-radius:5px;padding:0 .02em}
+.mline .w.pick{cursor:pointer}
+.mline .w.dim{opacity:.38}
+.mline .w.sel{background:rgba(184,150,46,.34)}
+.mline .w.end{background:var(--gold);color:#221a05}
+.msurah{margin:2px auto;text-align:center;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--frame) 16%,transparent) 18%,color-mix(in srgb,var(--frame) 16%,transparent) 82%,transparent);
+  border-top:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);color:var(--frame);
+  font-family:Tajawal,sans-serif;font-weight:800;font-size:clamp(14px,4vw,19px);line-height:1.9;width:100%}
+.mpage.night .msurah{color:var(--gold)}
+.mbism{text-align:center;line-height:1.9;font-size:.8em}
+.mfoot{text-align:center;color:var(--frame);font-family:Tajawal,sans-serif;font-weight:700;font-size:14px;margin-top:4px}
+.mpage.night .mfoot{color:var(--gold)}
+.mnote{text-align:center;font-size:12px;color:var(--mu);margin-top:6px;font-family:Tajawal,sans-serif}
+
+/* عارض المصحف الكامل */
+#mushaf{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;overflow-x:hidden;
+  padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(18px + env(safe-area-inset-bottom,0px))}
+#mushaf[hidden]{display:none!important}
+#mushaf .mwrap{max-width:700px;margin:auto}
+#mushaf .mbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+#mushaf .mbar .grow{flex:1}
+#mushaf .mbar button{min-height:44px;padding:6px 12px}
+#mushaf select{width:auto;min-height:44px;margin:0}
+#mushaf input[type=number]{width:84px;min-height:44px;margin:0;text-align:center}
+#mushaf .mpage{max-width:660px}
+@media(min-width:1100px){#mushaf .mwrap{max-width:720px}}
+.mnav{display:flex;gap:8px;margin-top:10px}
+.mnav button{flex:1;min-height:50px;font-size:16px}
+@media print{#fabQ,#installBar,#mushaf{display:none!important}}
