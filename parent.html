@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ترتيل — متابعة ابني</title>
+<meta name="theme-color" content="#0f5a46">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ترتيل">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<style>
+html,body{margin:0;padding:0;height:100%;background:#0f4435}
+iframe{border:0;width:100%;height:100%;display:block}
+.msg{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;color:#fff;text-align:center;padding:48px 24px;line-height:2}
+</style>
+</head>
+<body>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  var tk=q.get('p')||'';
+  var fk=q.get('k')||location.hash.slice(1)||'';
+  try{
+    if(!tk){var saved=localStorage.getItem('parentLink')||'';var m=saved.match(/[?&]p=([^&#]+)/);if(m)tk=m[1];var m2=saved.match(/[?&]k=([^&#]+)/);if(m2&&!fk)fk=m2[1];}
+    if(tk&&!fk)fk=localStorage.getItem('fk_'+tk)||'';
+  }catch(e){}
+  if(!tk){
+    document.body.innerHTML='<div class="msg">📖<br><b>صفحة ولي الأمر</b><br>افتح الرابط الخاص الذي وصلك من إدارة الحلقة، فهو يحتوي صفحة ابنك.</div>';
+    return;
+  }
+  var url='/parent.html?p='+tk+(fk?'&k='+fk:'');
+  if(location.pathname+location.search+location.hash!==url)history.replaceState(null,'',url);
+  try{localStorage.setItem('parentLink',url);if(fk)localStorage.setItem('fk_'+tk,fk);}catch(e){}
+  /* أندرويد: بيان تثبيت خاص بصفحة ولي الأمر يبدأ منها هي لا من الموقع كاملًا.
+     آيفون: بلا بيان، حتى يثبّت سفاري هذا الرابط نفسه كما هو. */
+  if(/Android/i.test(navigator.userAgent)){
+    var link=document.createElement('link');
+    link.rel='manifest';
+    link.href='/parent.webmanifest';
+    document.head.appendChild(link);
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('/sw.js').then(function(){
+        return navigator.serviceWorker.ready;
+      }).then(function(){
+        link.href='/parent-manifest.webmanifest?p='+encodeURIComponent(tk)+(fk?'&k='+encodeURIComponent(fk):'');
+      }).catch(function(){});
+    }
+  }else if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('/sw.js').catch(function(){});
+  }
+  var f=document.createElement('iframe');
+  f.title='صفحة ولي الأمر';
+  f.src='/?p='+encodeURIComponent(tk)+(fk?'&k='+encodeURIComponent(fk):'');
+  document.body.appendChild(f);
+})();
+</script>
+</body>
+</html>

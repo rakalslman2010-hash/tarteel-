@@ -17,8 +17,8 @@ self.addEventListener('notificationclick',e=>{
   }));
 });
 
-const SHELL='tarteel-shell-v4',RUNTIME='tarteel-runtime-v4';
-const SHELL_URLS=['/','/index.html','/app.css','/app.js','/manifest.webmanifest',
+const SHELL='tarteel-shell-v5',RUNTIME='tarteel-runtime-v5';
+const SHELL_URLS=['/','/index.html','/parent.html','/app.css','/app.js','/manifest.webmanifest','/parent.webmanifest',
   '/icon-192.png','/icon-512.png','/apple-touch-icon.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(SHELL).then(c=>c.addAll(SHELL_URLS)).then(()=>self.skipWaiting()));
@@ -43,13 +43,30 @@ self.addEventListener('fetch',e=>{
   if(/firestore|firebase|googleapis\.com$/.test(url.hostname)&&!isCacheable(url))return;
   if(url.hostname.endsWith('workers.dev')||url.hostname==='api.telegram.org')return;
 
+  if(url.origin===self.location.origin&&url.pathname==='/parent-manifest.webmanifest'){
+    /* بيان تثبيت خاص بكل ولي أمر: يبدأ من صفحة ابنه المنفصلة لا من الموقع */
+    const tk=url.searchParams.get('p')||'',fk=url.searchParams.get('k')||'';
+    const start='/parent.html'+(tk?'?p='+tk+(fk?'&k='+fk:''):'');
+    e.respondWith(Promise.resolve(new Response(JSON.stringify({
+      name:'ترتيل — متابعة ابني',short_name:'ترتيل',id:'/parent.html'+(tk?'?p='+tk:''),
+      start_url:start,scope:'/',display:'standalone',orientation:'portrait',
+      dir:'rtl',lang:'ar',background_color:'#0f4435',theme_color:'#0f5a46',
+      icons:[{purpose:'any',sizes:'192x192',src:'/icon-192.png',type:'image/png'},
+             {purpose:'any',sizes:'512x512',src:'/icon-512.png',type:'image/png'},
+             {purpose:'maskable',sizes:'512x512',src:'/icon-maskable-512.png',type:'image/png'}]
+    }),{headers:{'Content-Type':'application/manifest+json'}})));
+    return;
+  }
   if(req.mode==='navigate'){
     /* الشبكة أولًا للصفحة حتى تصل التحديثات، والنسخة المخزنة عند انقطاع الاتصال */
+    const key=url.pathname==='/parent.html'?'/parent.html':'/index.html';
     e.respondWith(fetch(req).then(r=>{
-      const copy=r.clone();
-      caches.open(SHELL).then(c=>c.put('/index.html',copy));
+      if(url.pathname==='/'||url.pathname==='/index.html'||url.pathname==='/parent.html'){
+        const copy=r.clone();
+        caches.open(SHELL).then(c=>c.put(key,copy));
+      }
       return r;
-    }).catch(()=>caches.match('/index.html',{ignoreSearch:true})));
+    }).catch(()=>caches.match(key,{ignoreSearch:true})));
     return;
   }
   if(url.origin===self.location.origin){
