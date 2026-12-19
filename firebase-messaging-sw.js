@@ -17,7 +17,7 @@ self.addEventListener('notificationclick',e=>{
   }));
 });
 
-const SHELL='tarteel-shell-v2',RUNTIME='tarteel-runtime-v2';
+const SHELL='tarteel-shell-v3',RUNTIME='tarteel-runtime-v3';
 const SHELL_URLS=['/','/index.html','/app.css','/app.js','/manifest.webmanifest',
   '/icon-192.png','/icon-512.png','/apple-touch-icon.png'];
 self.addEventListener('install',e=>{
