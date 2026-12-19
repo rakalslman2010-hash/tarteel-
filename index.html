@@ -198,23 +198,18 @@ const reg=await navigator.serviceWorker.register('/sw.js');
 const t=await firebase.messaging().getToken({vapidKey:VAPID,serviceWorkerRegistration:reg});
 await fs.collection('pub').doc(tk).collection('tokens').doc(t).set({t:Date.now()});toast('تم تفعيل الإشعارات ✓')}catch(e){alert('تعذر التفعيل: '+(e.message||e))}}
 const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
-function setParentManifest(tk){try{
-let fk=location.hash.slice(1);try{if(!fk)fk=localStorage.getItem('fk_'+tk)||''}catch(e){}
-const start=location.origin+location.pathname+'?p='+tk+(fk?'#'+fk:'');
-const man={name:'ترتيل — متابعة ابني',short_name:'ترتيل',description:'متابعة نتيجة ابنك اليومية: التسميع والدرجة والحضور',
-lang:'ar',dir:'rtl',start_url:start,scope:location.origin+'/',display:'standalone',orientation:'portrait',
-background_color:'#0f4435',theme_color:'#0f5a46',
-icons:[{src:location.origin+'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},
-{src:location.origin+'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},
-{src:location.origin+'/icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]};
-let link=document.querySelector('link[rel="manifest"]');
-if(!link){link=document.createElement('link');link.rel='manifest';document.head.appendChild(link)}
-link.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));
+function fixParentUrl(tk){try{
+let fk=new URLSearchParams(location.search).get('k')||location.hash.slice(1);
+try{if(!fk)fk=localStorage.getItem('fk_'+tk)||''}catch(e){}
+const url=location.pathname+'?p='+tk+(fk?'&k='+fk:'');
+if(location.pathname+location.search+location.hash!=url)history.replaceState(null,'',url);
+try{localStorage.setItem('parentLink',url);if(fk)localStorage.setItem('fk_'+tk,fk)}catch(e){}
 document.title='ترتيل — متابعة ابني';
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 }catch(e){}}
-function parent(tk){setParentManifest(tk);const a=$('app');a.innerHTML=`<div class="hero">${logo}<h1>ترتيل</h1><p>جارٍ التحميل…</p></div>`;const r=fs.collection('pub').doc(tk);let root=null,days=[],KK=null;const gk=async()=>{if(KK)return KK;let f=location.hash.slice(1);try{if(f)localStorage.setItem('fk_'+tk,f);else f=localStorage.getItem('fk_'+tk)||''}catch(e){}if(f)KK=await CR.importFK(f).catch(()=>null);return KK};
+function parent(tk){fixParentUrl(tk);const a=$('app');a.innerHTML=`<div class="hero">${logo}<h1>ترتيل</h1><p>جارٍ التحميل…</p></div>`;const r=fs.collection('pub').doc(tk);let root=null,days=[],KK=null;const gk=async()=>{if(KK)return KK;let f=new URLSearchParams(location.search).get('k')||location.hash.slice(1);try{if(f)localStorage.setItem('fk_'+tk,f);else f=localStorage.getItem('fk_'+tk)||''}catch(e){}if(f)KK=await CR.importFK(f).catch(()=>null);return KK};
 const draw=()=>{if(!root)return;const ks=root.k?Object.values(root.k):[{n:root.n,h:root.h,p:root.p,w:root.w}];
-a.innerHTML=`<div class="hero">${logo}<h1>ترتيل</h1><p>${E(root.c||'جمعية تحفيظ القرآن الكريم')}</p></div>`+ks.map(k=>`<div class="card"><h2>${E(k.n)}</h2><div class="mu">${E(k.h||'')}</div>${k.g?`<div style="margin:6px 0"><span class="pill ok">آخر درجة: ${E(k.g)}${k.gd?' · '+E(k.gd):''}</span></div>`:''}<div class="bar"><i style="width:${+k.p||0}%"></i></div><div class="mu">${+k.p||0}% من المنهج · ${E(k.w||'')}</div></div>`).join('')+(tgOn()?`<div class="card"><a class="w" style="background:#229ed9;display:block;text-align:center;padding:12px" target="_blank" rel="noopener noreferrer" href="https://t.me/${TGU}?start=${tk}">📩 استلام النتيجة تلقائياً على تيليجرام</a><p class="mu">اضغط الزر ثم «Start» في تيليجرام، فتصلك نتيجة أبنائك كل يوم بإشعار على جوالك.</p></div>`:'')+(VAPID.startsWith('PASTE')?'':`<div class="card"><button style="width:100%" onclick="enablePush('${tk}')">🔔 تفعيل الإشعارات</button><p class="mu">في الآيفون: أضف الصفحة إلى «الشاشة الرئيسية» أولاً، ثم افتحها من الأيقونة واضغط الزر.</p></div>`)+(isStandalone()?'':`<div class="card"><h2>📱 ثبّت الموقع على شاشتك الرئيسية</h2><p class="mu">بعد التثبيت يفتح موقع ابنك كاملًا بملء الشاشة كأنه تطبيق، وبرابطه مباشرة دون تسجيل دخول.</p><p class="mu"><b>آيفون:</b> افتح الرابط في سفاري، اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية» ثم «إضافة».<br><b>أندرويد:</b> اضغط زر التثبيت إن ظهر، أو قائمة ⋮ ثم «تثبيت التطبيق» / «إضافة إلى الشاشة الرئيسية».</p></div>`)+(days.map(x=>`<div class="card"><b>${E(x.d)}</b><div style="white-space:pre-wrap">${(x.t||[]).map(t=>E(t)).join('\n──────\n')}</div></div>`).join('')||'<div class="card mu">لا توجد نتائج بعد.</div>')};
+a.innerHTML=`<div class="hero">${logo}<h1>ترتيل</h1><p>${E(root.c||'جمعية تحفيظ القرآن الكريم')}</p></div>`+ks.map(k=>`<div class="card"><h2>${E(k.n)}</h2><div class="mu">${E(k.h||'')}</div>${k.g?`<div style="margin:6px 0"><span class="pill ok">آخر درجة: ${E(k.g)}${k.gd?' · '+E(k.gd):''}</span></div>`:''}<div class="bar"><i style="width:${+k.p||0}%"></i></div><div class="mu">${+k.p||0}% من المنهج · ${E(k.w||'')}</div></div>`).join('')+(tgOn()?`<div class="card"><a class="w" style="background:#229ed9;display:block;text-align:center;padding:12px" target="_blank" rel="noopener noreferrer" href="https://t.me/${TGU}?start=${tk}">📩 استلام النتيجة تلقائياً على تيليجرام</a><p class="mu">اضغط الزر ثم «Start» في تيليجرام، فتصلك نتيجة أبنائك كل يوم بإشعار على جوالك.</p></div>`:'')+(VAPID.startsWith('PASTE')?'':`<div class="card"><button style="width:100%" onclick="enablePush('${tk}')">🔔 تفعيل الإشعارات</button><p class="mu">في الآيفون: أضف الصفحة إلى «الشاشة الرئيسية» أولاً، ثم افتحها من الأيقونة واضغط الزر.</p></div>`)+(isStandalone()?'':`<div class="card"><h2>📱 ثبّت الموقع على شاشتك الرئيسية</h2><p class="mu">بعد التثبيت يفتح موقع ابنك كاملًا بملء الشاشة كأنه تطبيق، وبرابطه مباشرة دون تسجيل دخول.</p><p class="mu">إذا عندك أيقونة قديمة تفتح تسجيل الدخول احذفها أولًا. وافتح هذا الرابط في <b>سفاري أو كروم</b> لا داخل واتساب (من واتساب: اضغط ⋯ أو زر المشاركة ثم «فتح في سفاري»).</p><p class="mu"><b>آيفون:</b> في سفاري اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية» ثم «إضافة».<br><b>أندرويد:</b> اضغط زر التثبيت إن ظهر، أو قائمة ⋮ ثم «تثبيت التطبيق» / «إضافة إلى الشاشة الرئيسية».</p></div>`)+`<p class="mu" style="text-align:center"><a href="/?staff=1" style="color:var(--mu)">دخول المشرفين والمعلمين</a></p>`+(days.map(x=>`<div class="card"><b>${E(x.d)}</b><div style="white-space:pre-wrap">${(x.t||[]).map(t=>E(t)).join('\n──────\n')}</div></div>`).join('')||'<div class="card mu">لا توجد نتائج بعد.</div>')};
 r.onSnapshot(d=>{if(!d.exists){a.innerHTML='<div class="card"><h2>الرابط غير صحيح</h2></div>';return}root=d.data();gk().then(k=>decRoot(k,root)).then(x=>{root=x;draw()})},()=>{a.innerHTML='<div class="card"><h2>تعذر التحميل، تأكد من الاتصال</h2></div>'});
 r.collection('days').orderBy('d','desc').limit(14).onSnapshot(q=>{gk().then(k=>Promise.all(q.docs.map(d=>decDay(k,d.data())))).then(a=>{days=a;draw()})})}
 
@@ -263,7 +258,8 @@ function vLogin(){const r=S.lr,cs=DB.cx.map(c=>`<option value="${c.id}">${E(c.na
 let f=`<input id="pw" type="password" placeholder="${r=='g'?'كلمة المرور أو رمز الإدارة':'كلمة المرور'}" inputmode="${r=='s'?'text':'numeric'}">`;
 if(r!='g'){f=(cs?`<select id="lc" onchange="R2()">${cs}</select>`:'<p class="mu">لا توجد مجمعات بعد، يُنشئها المشرف العام أولاً.</p>')+(r=='t'?`<select id="lh"></select>`:r=='s'?`<select id="le"></select>`:'')+f}
 setTimeout(R2,0);
-return`<div class="hero"><div class="arch">${logo}</div><h1>ترتيل</h1><p>جمعية تحفيظ القرآن الكريم بجلاجل</p></div><div class="seg">${[['g','مشرف عام'],['s','مشرف مجمع'],['t','معلم']].map(([k,n])=>`<button class="${r==k?'on':''}" onclick="S.lr='${k}';R()">${n}</button>`).join('')}</div><div class="card lg">${f}<button style="width:100%;margin-top:8px" onclick="doLogin()">دخول</button></div><div class="foot">الجمعية الخيرية لتحفيظ القرآن الكريم في جلاجل · تأسست عام ١٤٣٤هـ</div>`}
+const plinkSaved=(()=>{try{return localStorage.getItem('parentLink')}catch(e){return null}})();
+return`<div class="hero"><div class="arch">${logo}</div><h1>ترتيل</h1><p>جمعية تحفيظ القرآن الكريم بجلاجل</p></div><div class="seg">${[['g','مشرف عام'],['s','مشرف مجمع'],['t','معلم']].map(([k,n])=>`<button class="${r==k?'on':''}" onclick="S.lr='${k}';R()">${n}</button>`).join('')}</div><div class="card lg">${f}<button style="width:100%;margin-top:8px" onclick="doLogin()">دخول</button></div><div class="foot">الجمعية الخيرية لتحفيظ القرآن الكريم في جلاجل · تأسست عام ١٤٣٤هـ</div>`+(plinkSaved?`<div class="card"><button style="width:100%" onclick="location.href='${plinkSaved}'">👨‍👦 صفحة ابني</button></div>`:'')}
 function R2(){const c=DB.cx.find(x=>x.id==V('lc')),l=$('lh'),e=$('le');if(!c)return;if(l)l.innerHTML=c.halaqat.map(h=>`<option value="${h.id}">${E(h.name)}</option>`).join('');if(e)e.innerHTML='<option value="">مشرف المجمع</option>'+(c.emps||[]).map(x=>`<option value="${x.id}">${E(x.name)}</option>`).join('')}
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}})();
 function mkZip(files){const en=new TextEncoder(),parts=[],cen=[];let off=0;const d=new Date(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
@@ -569,5 +565,8 @@ if(dup.length&&!confirm('تنبيه: هؤلاء سُجّلوا اليوم من �
 Q.forEach(o=>logEv(c,h,o,today()));save();toast('تم حفظ '+Q.length+' وجُهزت رسائل أولياء الأمور');R()}
 function supSave(i){const c=C(),s=c.students.find(x=>x.id==i),o=readEv(s);if(o===false)return;if(!o)return alert('اختر حالة الطالب أولاً');
 logEv(c,c.halaqat.find(x=>x.id==s.h),o,V('sdt_'+i)||today());save();toast('تمت إضافة التسميع');R()}
-if(OK){PQ?parent(PQ):R()}else $('app').innerHTML='<div class="card"><h2>الإعداد</h2><p>الصق إعدادات Firebase في الثابت FB أعلى الملف.</p></div>';
+if(OK){const staff=/[?&]staff=1/.test(location.search);
+if(staff){try{localStorage.removeItem('parentLink')}catch(e){}}
+const pl=!PQ&&!staff&&isStandalone()?(()=>{try{return localStorage.getItem('parentLink')}catch(e){return null}})():null;
+if(PQ)parent(PQ);else if(pl)location.replace(pl);else R()}else $('app').innerHTML='<div class="card"><h2>الإعداد</h2><p>الصق إعدادات Firebase في الثابت FB أعلى الملف.</p></div>';
 </script><script src="/app.js" defer></script></body></html>
